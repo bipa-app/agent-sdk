@@ -2179,7 +2179,7 @@ where
         InternalTurnResult::Continue { .. } => {
             checkpoint_and_continue(ctx, state_store, event_store, current_turn).await
         }
-        InternalTurnResult::Done => {
+        InternalTurnResult::Done { .. } => {
             if let Some(rx) = input_rx {
                 park_persistent_run(super::types::PersistentDoneParams {
                     ctx,
@@ -2219,7 +2219,7 @@ where
             })
             .await,
         ),
-        InternalTurnResult::Refusal => RunLoopTurnAction::Return(
+        InternalTurnResult::Refusal { .. } => RunLoopTurnAction::Return(
             refusal_turn_run_state(ctx, state_store, event_store, current_turn).await,
         ),
         InternalTurnResult::Cancelled { .. } => {
@@ -3792,11 +3792,13 @@ struct ConvertDoneParams<'a, H, S> {
     current_turn: usize,
     provenance: &'a AuditProvenance,
     turn_options: &'a TurnOptions,
+    /// The turn's own usage; the summary's `turn_usage` must be this, not
+    /// the cumulative `ctx.total_usage`.
+    turn_usage: TokenUsage,
 }
 
-/// Build the `Done` outcome: persist final state, emit the terminal
-/// `Done` event, and report cumulative usage as the summary's turn
-/// usage. Extracted from `convert_turn_result` to keep it under the
+/// Build the `Done` outcome: persist final state and emit the terminal
+/// `Done` event. Extracted from `convert_turn_result` to keep it under the
 /// clippy line ceiling.
 async fn convert_done_turn<H, S>(params: ConvertDoneParams<'_, H, S>) -> TurnOutcome
 where
@@ -3813,6 +3815,7 @@ where
         current_turn,
         provenance,
         turn_options,
+        turn_usage,
     } = params;
     if let Err(e) = state_store.save(&ctx.state).await {
         warn!("Failed to save final state: {e}");
@@ -3842,7 +3845,7 @@ where
     {
         return TurnOutcome::Error(error);
     }
-    let summary = build_turn_summary(ctx, provenance, turn_options, ctx.total_usage.clone());
+    let summary = build_turn_summary(ctx, provenance, turn_options, turn_usage);
     TurnOutcome::Done {
         total_turns: turns_to_u32(ctx.turn),
         total_usage: ctx.total_usage.clone(),
@@ -4005,12 +4008,13 @@ async fn convert_refusal_turn<S>(
     state_store: &Arc<S>,
     provenance: &AuditProvenance,
     turn_options: &TurnOptions,
+    turn_usage: TokenUsage,
 ) -> ConvertedTurn
 where
     S: StateStore,
 {
     let saved = persist_terminal_turn_state(ctx, state_store).await;
-    let summary = build_turn_summary(ctx, provenance, turn_options, ctx.total_usage.clone());
+    let summary = build_turn_summary(ctx, provenance, turn_options, turn_usage);
     ConvertedTurn::gated(
         TurnOutcome::Refusal {
             total_turns: turns_to_u32(ctx.turn),
@@ -4111,9 +4115,10 @@ pub(super) async fn convert_turn_result<H: AgentHooks, S: StateStore>(
             })
             .await
         }
-        InternalTurnResult::Done => ConvertedTurn::finish(
+        InternalTurnResult::Done { turn_usage } => ConvertedTurn::finish(
             convert_done_turn(ConvertDoneParams {
                 ctx: &ctx,
+                turn_usage,
                 state_store,
                 event_store,
                 hooks,
@@ -4141,8 +4146,8 @@ pub(super) async fn convert_turn_result<H: AgentHooks, S: StateStore>(
             )
             .await
         }
-        InternalTurnResult::Refusal => {
-            convert_refusal_turn(&ctx, state_store, provenance, turn_options).await
+        InternalTurnResult::Refusal { turn_usage } => {
+            convert_refusal_turn(&ctx, state_store, provenance, turn_options, turn_usage).await
         }
         InternalTurnResult::Cancelled { turn_usage } => {
             convert_cancelled_turn(ConvertCancelledParams {
