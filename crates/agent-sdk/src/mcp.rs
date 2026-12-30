@@ -49,16 +49,54 @@
 //!
 //! # Connecting to a remote (HTTP) MCP server
 //!
-//! ```ignore
-//! use agent_sdk::mcp::{McpAuth, McpClient, StreamableHttpTransport};
-//! use std::sync::Arc;
+//! Enable the `mcp` feature. For a public endpoint, pass [`McpAuth::None`].
+//! This example asks [Bitpont's hosted MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/)
+//! whether reading a Solana perpetuals order book requires a wallet. It calls
+//! the permissions tool without fetching the order book.
 //!
+//! ```no_run
+//! use agent_sdk::mcp::{McpAuth, McpClient, McpContent, StreamableHttpTransport};
+//! use serde_json::json;
+//!
+//! # #[tokio::main(flavor = "current_thread")]
+//! # async fn main() -> anyhow::Result<()> {
 //! let transport = StreamableHttpTransport::new(
-//!     "https://example.com/mcp",
+//!     "https://www.bitpont.com/api/v1/mcp",
+//!     McpAuth::None,
+//! )?;
+//! let client = McpClient::new(transport, "bitpont".to_string()).await?;
+//! let result = client
+//!     .call_tool("bitpont_getToolPermissions", json!({"name": "solana-perps.book"}))
+//!     .await?;
+//! client.close().await?;
+//!
+//! anyhow::ensure!(!result.is_error, "permissions lookup failed");
+//! for item in result.content {
+//!     if let McpContent::Text { text } = item {
+//!         println!("{text}");
+//!     }
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! For a server that requires a bearer token, supply the endpoint and token
+//! through the environment instead:
+//!
+//! ```no_run
+//! use agent_sdk::mcp::{McpAuth, McpClient, StreamableHttpTransport};
+//!
+//! # #[tokio::main(flavor = "current_thread")]
+//! # async fn main() -> anyhow::Result<()> {
+//! let transport = StreamableHttpTransport::new(
+//!     std::env::var("MCP_URL")?,
 //!     McpAuth::Bearer(std::env::var("MCP_TOKEN")?),
 //! )?;
-//! let client = Arc::new(McpClient::new(transport, "remote".to_string()).await?);
+//! let client = McpClient::new(transport, "remote".to_string()).await?;
 //! let tools = client.list_tools().await?;
+//! client.close().await?;
+//! # Ok(())
+//! # }
 //! ```
 
 pub mod client;
