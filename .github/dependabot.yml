@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Keeps action pins current. Pins stay full SHAs; Dependabot moves the SHA and
+  # its comment together. The cooldown skips releases younger than a week.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
