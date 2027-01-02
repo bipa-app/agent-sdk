@@ -73,17 +73,20 @@ fn with_roots(
 /// which reads the system store).
 #[cfg(all(
     feature = "openai-codex",
-    any(feature = "tls-native-tls", feature = "tls-rustls")
+    any(feature = "tls-native-tls", feature = "tls-rustls"),
+    all(unix, not(target_vendor = "apple"), not(target_os = "android")),
 ))]
 pub fn websocket_connector() -> Option<tokio_tungstenite::Connector> {
-    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
-    {
-        bundled::websocket_connector()
-    }
-    #[cfg(not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))))]
-    {
-        None
-    }
+    bundled::websocket_connector()
+}
+
+#[cfg(all(
+    feature = "openai-codex",
+    any(feature = "tls-native-tls", feature = "tls-rustls"),
+    not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))),
+))]
+pub const fn websocket_connector() -> Option<tokio_tungstenite::Connector> {
+    None
 }
 
 #[cfg(all(

@@ -36,7 +36,10 @@ use reqwest::StatusCode;
 pub const MODEL_GEMINI_3_FLASH: &str = "gemini-3-flash-preview";
 pub const MODEL_GEMINI_31_PRO: &str = "gemini-3.1-pro-preview";
 
-#[deprecated(note = "Google shut gemini-3-pro-preview down; use MODEL_GEMINI_31_PRO")]
+#[deprecated(
+    since = "0.19.0",
+    note = "Google shut gemini-3-pro-preview down; use MODEL_GEMINI_31_PRO"
+)]
 pub const MODEL_GEMINI_3_PRO: &str = "gemini-3.0-pro";
 
 /// The Anthropic API version used for Claude models on Vertex AI.
