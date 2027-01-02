@@ -24,10 +24,13 @@ use tokio_util::sync::CancellationToken;
 pub(super) enum InternalTurnResult {
     /// Turn completed, more turns needed (tools were executed)
     Continue { turn_usage: TokenUsage },
-    /// Done - no more tool calls
-    Done,
-    /// Model refused the request (safety/policy)
-    Refusal,
+    /// Done - no more tool calls. Carries the turn's own usage so the
+    /// terminal summary reports per-turn, not cumulative, totals.
+    Done { turn_usage: TokenUsage },
+    /// Model refused the request (safety/policy). Carries the turn's own
+    /// usage so the terminal summary reports per-turn, not cumulative,
+    /// totals.
+    Refusal { turn_usage: TokenUsage },
     /// Run was cancelled via the cancellation token while the turn was
     /// in flight — during the LLM call (streaming or non-streaming) or
     /// during context compaction. Carries the partial usage accrued in

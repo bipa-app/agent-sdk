@@ -2533,6 +2533,132 @@ async fn test_submit_tool_results_round_trip() -> anyhow::Result<()> {
         matches!(outcome2, TurnOutcome::Done { .. }),
         "Expected Done after submitting tool results, got {outcome2:?}"
     );
+
+    // Per-turn vs cumulative usage: turn 1 (tool_use) is 10/20, turn 2
+    // (text) is 10/20 → per-turn must be 10/20, cumulative 20/40.
+    let TurnOutcome::Done {
+        total_usage,
+        summary,
+        ..
+    } = outcome2
+    else {
+        unreachable!("checked above");
+    };
+    assert_eq!(
+        summary.turn_usage.input_tokens, 10,
+        "per-turn input must be this turn's only"
+    );
+    assert_eq!(
+        summary.turn_usage.output_tokens, 20,
+        "per-turn output must be this turn's only"
+    );
+    assert_eq!(
+        total_usage.input_tokens, 20,
+        "cumulative input spans both turns"
+    );
+    assert_eq!(
+        total_usage.output_tokens, 40,
+        "cumulative output spans both turns"
+    );
+    assert_eq!(summary.total_usage, total_usage);
+    Ok(())
+}
+
+#[tokio::test]
+async fn test_submit_tool_results_refusal_per_turn_usage() -> anyhow::Result<()> {
+    use crate::llm::StopReason;
+    use crate::types::{ExternalToolResult, ToolResult, ToolRuntime};
+
+    // Turn 2 answers with a refusal; its summary must carry only this
+    // turn's usage, not the run's cumulative totals.
+    let provider = MockProvider::new(vec![
+        MockProvider::tool_use_response("tool_1", "echo", json!({"message": "hello"})),
+        ChatOutcome::Success(crate::llm::ChatResponse {
+            id: "msg_refusal".to_string(),
+            content: vec![crate::llm::ContentBlock::Text {
+                text: "I cannot help with that".to_string(),
+            }],
+            model: "mock-model".to_string(),
+            stop_reason: Some(StopReason::Refusal),
+            usage: crate::llm::Usage {
+                served_speed: None,
+                input_tokens: 7,
+                output_tokens: 9,
+                cached_input_tokens: 0,
+                cache_creation_input_tokens: 0,
+                request_input_tokens: None,
+            },
+        }),
+    ]);
+
+    let mut tools = ToolRegistry::new();
+    tools.register(EchoTool);
+
+    let agent = builder::<()>()
+        .provider(provider)
+        .tools(tools)
+        .event_store(new_event_store())
+        .build();
+
+    let thread_id = ThreadId::new();
+    let external_opts = TurnOptions {
+        tool_runtime: ToolRuntime::External,
+        strict_durability: false,
+    };
+
+    let (outcome, _) = run_turn_recorded(
+        &agent,
+        thread_id.clone(),
+        AgentInput::Text("Run tool".to_string()),
+        ToolContext::new(()),
+        external_opts.clone(),
+    )
+    .await?;
+
+    let continuation = match outcome {
+        TurnOutcome::PendingToolCalls { continuation, .. } => continuation,
+        other => panic!("Expected PendingToolCalls, got {other:?}"),
+    };
+
+    let (outcome2, _) = run_turn_recorded(
+        &agent,
+        thread_id,
+        AgentInput::SubmitToolResults {
+            continuation,
+            results: vec![ExternalToolResult {
+                tool_call_id: "tool_1".to_string(),
+                result: ToolResult::success("echo: hello"),
+            }],
+        },
+        ToolContext::new(()),
+        external_opts,
+    )
+    .await?;
+
+    let TurnOutcome::Refusal {
+        total_usage,
+        summary,
+        ..
+    } = outcome2
+    else {
+        panic!("Expected Refusal, got {outcome2:?}");
+    };
+    assert_eq!(
+        summary.turn_usage.input_tokens, 7,
+        "per-turn input must be this turn's only"
+    );
+    assert_eq!(
+        summary.turn_usage.output_tokens, 9,
+        "per-turn output must be this turn's only"
+    );
+    assert_eq!(
+        total_usage.input_tokens, 17,
+        "cumulative input spans both turns"
+    );
+    assert_eq!(
+        total_usage.output_tokens, 29,
+        "cumulative output spans both turns"
+    );
     Ok(())
 }
 

@@ -2129,7 +2129,7 @@ where
     match stop_reason {
         Some(StopReason::EndTurn) => {
             debug!("Agent completed (end_turn) (turn={})", ctx.turn);
-            InternalTurnResult::Done
+            InternalTurnResult::Done { turn_usage }
         }
         Some(StopReason::ToolUse) => {
             debug!("Tool use stop (turn={})", ctx.turn);
@@ -2152,7 +2152,7 @@ where
             {
                 return InternalTurnResult::Error(error);
             }
-            InternalTurnResult::Refusal
+            InternalTurnResult::Refusal { turn_usage }
         }
         Some(StopReason::MaxTokens) => {
             if had_tool_calls {
@@ -2175,7 +2175,7 @@ where
                     ctx.turn,
                     text_content.is_some(),
                 );
-                InternalTurnResult::Done
+                InternalTurnResult::Done { turn_usage }
             }
         }
         Some(StopReason::ModelContextWindowExceeded) => {
@@ -2200,7 +2200,7 @@ where
         }
         Some(StopReason::StopSequence) => {
             info!("Stop sequence hit (turn={})", ctx.turn);
-            InternalTurnResult::Done
+            InternalTurnResult::Done { turn_usage }
         }
         // `StopReason` is `#[non_exhaustive]`; `StopReason::Unknown` (an
         // unrecognized provider value, via `#[serde(other)]`), any future
@@ -2220,7 +2220,7 @@ where
                     "No usable stop reason and no tool calls (turn={}), stopping",
                     ctx.turn
                 );
-                InternalTurnResult::Done
+                InternalTurnResult::Done { turn_usage }
             }
         }
     }
@@ -2592,12 +2592,12 @@ fn record_turn_span(params: &RecordTurnSpanParams<'_>) {
             turn_span.set_attribute(attrs::kv_bool(attrs::SDK_TURN_HAD_TOOL_CALLS, had_tools));
             "continue"
         }
-        InternalTurnResult::Done => {
+        InternalTurnResult::Done { .. } => {
             turn_span.set_attribute(KeyValue::new(attrs::SDK_TURN_STOP_REASON, "done"));
             turn_span.set_attribute(attrs::kv_bool(attrs::SDK_TURN_HAD_TOOL_CALLS, false));
             "done"
         }
-        InternalTurnResult::Refusal => {
+        InternalTurnResult::Refusal { .. } => {
             turn_span.set_attribute(KeyValue::new(attrs::SDK_TURN_STOP_REASON, "refusal"));
             turn_span.set_attribute(attrs::kv_bool(attrs::SDK_TURN_HAD_TOOL_CALLS, false));
             "refusal"
