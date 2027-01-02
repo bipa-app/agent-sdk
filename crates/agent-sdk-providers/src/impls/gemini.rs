@@ -72,7 +72,10 @@ pub const MODEL_GEMINI_31_FLASH_LITE: &str = "gemini-3.1-flash-lite";
 // Gemini 3 series
 pub const MODEL_GEMINI_3_FLASH: &str = "gemini-3-flash-preview";
 
-#[deprecated(note = "Google shut gemini-3-pro-preview down; use MODEL_GEMINI_4_ARGON")]
+#[deprecated(
+    since = "0.19.0",
+    note = "Google shut gemini-3-pro-preview down; use MODEL_GEMINI_4_ARGON"
+)]
 pub const MODEL_GEMINI_3_PRO: &str = "gemini-3.0-pro";
 
 // Gemini 2.5 series
@@ -80,9 +83,15 @@ pub const MODEL_GEMINI_25_FLASH: &str = "gemini-2.5-flash";
 pub const MODEL_GEMINI_25_PRO: &str = "gemini-2.5-pro";
 
 // Gemini 2.0 series
-#[deprecated(note = "Google shut gemini-2.0-flash down; use MODEL_GEMINI_38_FLASH")]
+#[deprecated(
+    since = "0.19.0",
+    note = "Google shut gemini-2.0-flash down; use MODEL_GEMINI_38_FLASH"
+)]
 pub const MODEL_GEMINI_2_FLASH: &str = "gemini-2.0-flash";
-#[deprecated(note = "Google shut gemini-2.0-flash-lite down; use MODEL_GEMINI_35_FLASH_LITE")]
+#[deprecated(
+    since = "0.19.0",
+    note = "Google shut gemini-2.0-flash-lite down; use MODEL_GEMINI_35_FLASH_LITE"
+)]
 pub const MODEL_GEMINI_2_FLASH_LITE: &str = "gemini-2.0-flash-lite";
 
 /// Google Gemini LLM provider.

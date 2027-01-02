@@ -10,9 +10,7 @@
 //!
 //! The battery is a packaged behavioral contract for any store/journal
 //! adapter. After this SDK is open sourced, a third-party backend can
-//! self-verify by implementing
-//! [`JournalStore`](crate::journal::conformance::JournalStore) for its
-//! bundle type and calling
+//! self-verify by implementing [`JournalStore`] for its bundle type and calling
 //! [`run_journal_store_conformance()`](crate::journal::conformance::run_journal_store_conformance)
 //! from its own test suite.
 //!
@@ -47,8 +45,7 @@
 //!
 //! The battery fails loudly if a backend violates a contract, and it
 //! skips nothing: every case runs on every backend, and
-//! [`ConformanceReport`](crate::journal::conformance::ConformanceReport)
-//! records which arms ran.
+//! [`ConformanceReport`] records which arms ran.
 
 use std::sync::Arc;
 
