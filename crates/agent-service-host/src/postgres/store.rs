@@ -9049,7 +9049,7 @@ impl TryFrom<MessageHeadRecord> for MessageProjection {
             None => Vec::new(),
         };
         if !compaction_lineage_matches_history(&compactions, messages.len()) {
-            compactions = Vec::new();
+            compactions.clear();
         }
         Ok(Self {
             thread_id: ThreadId::from_string(record.thread_id),
